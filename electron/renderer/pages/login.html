@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; connect-src http://localhost:3001">
+  <title>StreamApp — Login</title>
+  <link rel="stylesheet" href="../assets/style.css">
+  <style>
+    body { display: flex; flex-direction: column; height: 100vh; }
+    .page { flex: 1; display: flex; align-items: center; justify-content: center; background: radial-gradient(ellipse at 50% 0%, #0d2018 0%, var(--bg) 60%); }
+    .card { background: var(--bg2); border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 36px 32px; width: 400px; }
+    .card-logo { text-align: center; margin-bottom: 28px; }
+    .card-logo h1 { font-size: 26px; font-weight: 800; color: var(--green); letter-spacing: 1px; }
+    .card-logo p { color: var(--text3); font-size: 13px; margin-top: 4px; }
+    .tabs { display: flex; background: var(--bg3); border-radius: var(--radius); padding: 3px; margin-bottom: 24px; gap: 3px; }
+    .tab { flex: 1; text-align: center; padding: 8px; border-radius: 6px; cursor: pointer; font-size: 13px; font-weight: 500; color: var(--text3); transition: all 0.2s; }
+    .tab.active { background: var(--bg2); color: var(--text); border: 1px solid var(--border); }
+    .form-section { display: none; }
+    .form-section.active { display: block; }
+    .field { margin-bottom: 14px; }
+    .field label { display: block; font-size: 12px; color: var(--text2); margin-bottom: 6px; font-weight: 500; }
+    .plat-row { display: flex; gap: 8px; }
+    .plat-btn { flex: 1; padding: 9px; background: var(--bg3); border: 1px solid var(--border2); border-radius: var(--radius); color: var(--text3); font-size: 13px; font-weight: 600; cursor: pointer; text-align: center; transition: all 0.15s; }
+    .plat-btn.active { background: var(--green-dim); border-color: var(--green); color: var(--green); }
+    .divider { border: none; border-top: 1px solid var(--border); margin: 20px 0; }
+    .hint { text-align: center; font-size: 12px; color: var(--text3); margin-top: 14px; }
+    .hint a { color: var(--green); cursor: pointer; text-decoration: none; }
+    .hint a:hover { text-decoration: underline; }
+    .error-msg { background: rgba(231,76,60,0.1); border: 1px solid rgba(231,76,60,0.3); border-radius: var(--radius); color: var(--red); font-size: 12px; padding: 8px 12px; margin-bottom: 14px; display: none; }
+    .info-msg { background: rgba(39,174,96,0.1); border: 1px solid rgba(39,174,96,0.3); border-radius: var(--radius); color: var(--green); font-size: 12px; padding: 8px 12px; margin-bottom: 14px; display: none; }
+    .whats-hint { font-size: 11px; color: var(--text3); margin-top: 4px; }
+  </style>
+</head>
+<body>
+
+<div class="titlebar">
+  <div class="titlebar-logo"><div class="dot"></div>StreamApp</div>
+  <div class="titlebar-controls">
+    <button onclick="window.electronAPI.minimize()">─</button>
+    <button onclick="window.electronAPI.maximize()">□</button>
+    <button class="close" onclick="window.electronAPI.close()">✕</button>
+  </div>
+</div>
+
+<div class="page">
+  <div class="card">
+    <div class="card-logo">
+      <h1>◈ STREAMAPP</h1>
+      <p>Troca de views entre streamers</p>
+    </div>
+
+    <div class="tabs">
+      <div class="tab active" onclick="switchTab('login')">Entrar</div>
+      <div class="tab" onclick="switchTab('cadastro')">Cadastrar</div>
+    </div>
+
+    <div class="error-msg" id="error-msg"></div>
+    <div class="info-msg"  id="info-msg"></div>
+
+    <!-- LOGIN -->
+    <div class="form-section active" id="sec-login">
+      <div class="field">
+        <label>Usuário</label>
+        <input type="text" id="login-usuario" placeholder="seu_usuario" autocomplete="off">
+      </div>
+      <div class="field">
+        <label>Senha</label>
+        <input type="password" id="login-senha" placeholder="••••••••">
+      </div>
+      <button class="btn btn-primary btn-full" onclick="fazerLogin()" style="margin-top: 8px;">Entrar →</button>
+      <p class="hint">Não tem conta? <a onclick="switchTab('cadastro')">Cadastre-se grátis</a></p>
+    </div>
+
+    <!-- CADASTRO -->
+    <div class="form-section" id="sec-cadastro">
+      <div class="field">
+        <label>Nome de usuário</label>
+        <input type="text" id="cad-usuario" placeholder="seu_usuario" autocomplete="off">
+      </div>
+      <div class="field">
+        <label>Senha</label>
+        <input type="password" id="cad-senha" placeholder="Mínimo 6 caracteres">
+      </div>
+      <div class="field">
+        <label>WhatsApp</label>
+        <input type="text" id="cad-whatsapp" placeholder="Ex: 69999999999">
+        <div class="whats-hint">DDD + número, sem espaços ou traços</div>
+      </div>
+      <hr class="divider">
+      <div class="field">
+        <label>Nick do canal Kick</label>
+        <input type="text" id="cad-canal" placeholder="kick.com/seucanal ou só seucanal">
+      </div>
+      <button class="btn btn-primary btn-full" onclick="fazerCadastro()" style="margin-top: 8px;">Criar conta →</button>
+      <p class="hint">Já tem conta? <a onclick="switchTab('login')">Fazer login</a></p>
+    </div>
+  </div>
+</div>
+
+<div id="toast"></div>
+
+<script>
+  const API = 'http://localhost:3001'
+
+  function gerarHwid() {
+    const info = [
+      navigator.userAgent,
+      navigator.language,
+      screen.width + 'x' + screen.height,
+      screen.colorDepth,
+      new Date().getTimezoneOffset()
+    ].join('|')
+    let hash = 0
+    for (let i = 0; i < info.length; i++) {
+      hash = ((hash << 5) - hash) + info.charCodeAt(i)
+      hash |= 0
+    }
+    return Math.abs(hash).toString(16).padStart(8, '0')
+  }
+
+  const HWID = gerarHwid()
+
+  function switchTab(tab) {
+    document.querySelectorAll('.tab').forEach((t, i) => {
+      t.classList.toggle('active', (i === 0 && tab === 'login') || (i === 1 && tab === 'cadastro'))
+    })
+    document.getElementById('sec-login').classList.toggle('active', tab === 'login')
+    document.getElementById('sec-cadastro').classList.toggle('active', tab === 'cadastro')
+    esconderMensagens()
+  }
+
+  function mostrarErro(msg) {
+    document.getElementById('info-msg').style.display = 'none'
+    const el = document.getElementById('error-msg')
+    el.textContent = msg
+    el.style.display = 'block'
+  }
+
+  function mostrarInfo(msg) {
+    document.getElementById('error-msg').style.display = 'none'
+    const el = document.getElementById('info-msg')
+    el.textContent = msg
+    el.style.display = 'block'
+  }
+
+  function esconderMensagens() {
+    document.getElementById('error-msg').style.display = 'none'
+    document.getElementById('info-msg').style.display  = 'none'
+  }
+
+  async function fazerLogin() {
+    esconderMensagens()
+    const usuario = document.getElementById('login-usuario').value.trim()
+    const senha   = document.getElementById('login-senha').value.trim()
+    if (!usuario || !senha) return mostrarErro('Preencha usuário e senha.')
+
+    try {
+      const res  = await fetch(`${API}/api/login`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ usuario, senha, hwid: HWID })
+      })
+      const data = await res.json()
+
+      if (data.erro === 'pendente')
+        return mostrarInfo('⏳ Seu cadastro está aguardando aprovação do administrador.')
+      if (data.erro === 'rejeitado')
+        return mostrarErro('❌ Seu acesso foi negado pelo administrador.')
+      if (!res.ok)
+        return mostrarErro(data.erro || 'Erro ao fazer login.')
+
+      localStorage.setItem('usuario', JSON.stringify(data.usuario))
+      window.electronAPI.navigate('dashboard')
+    } catch (e) {
+      mostrarErro('Servidor offline. Tente em instantes.')
+    }
+  }
+
+  async function fazerCadastro() {
+    esconderMensagens()
+    const usuario  = document.getElementById('cad-usuario').value.trim()
+    const senha    = document.getElementById('cad-senha').value.trim()
+    const canal    = document.getElementById('cad-canal').value.trim()
+    const whatsapp = document.getElementById('cad-whatsapp').value.trim()
+
+    if (!usuario || !senha || !canal || !whatsapp) return mostrarErro('Preencha todos os campos.')
+    if (senha.length < 6) return mostrarErro('Senha precisa ter no mínimo 6 caracteres.')
+
+    const nick = canal.replace(/^https?:\/\/(www\.)?(kick|twitch)\.tv\//, '').replace(/\/$/, '')
+
+    try {
+      const res  = await fetch(`${API}/api/cadastro`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ usuario, senha, canal: nick, plataforma: 'kick', hwid: HWID, whatsapp })
+      })
+      const data = await res.json()
+      if (!res.ok) return mostrarErro(data.erro || 'Erro ao cadastrar.')
+
+      mostrarInfo('✅ Cadastro realizado! Aguarde a aprovação do administrador para fazer login.')
+      switchTab('login')
+    } catch (e) {
+      mostrarErro('Servidor offline. Tente em instantes.')
+    }
+  }
+
+  document.addEventListener('keydown', (e) => {
+    if (e.key !== 'Enter') return
+    const loginAtivo = document.getElementById('sec-login').classList.contains('active')
+    if (loginAtivo) fazerLogin()
+    else fazerCadastro()
+  })
+</script>
+</body>
+</html>

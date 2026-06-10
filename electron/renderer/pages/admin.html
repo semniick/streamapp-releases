@@ -1,0 +1,344 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; connect-src http://localhost:3001">
+  <title>StreamApp — Admin</title>
+  <style>
+    :root {
+      --bg: #0a0a0a; --bg2: #111111; --bg3: #1a1a1a;
+      --border: #222; --border2: #2a2a2a;
+      --green: #53fc18; --green-dim: rgba(83,252,24,0.1);
+      --red: #e74c3c; --yellow: #f39c12;
+      --text: #f0f0f0; --text2: #aaa; --text3: #555;
+      --radius: 8px;
+    }
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body { background: var(--bg); color: var(--text); font-family: 'Segoe UI', sans-serif; height: 100vh; display: flex; flex-direction: column; }
+    .titlebar { height: 36px; background: var(--bg2); border-bottom: 1px solid var(--border); display: flex; align-items: center; padding: 0 12px; -webkit-app-region: drag; flex-shrink: 0; }
+    .titlebar > * { -webkit-app-region: no-drag; }
+    .titlebar-logo { font-size: 12px; font-weight: 800; color: var(--red); flex: 1; }
+    .titlebar-controls button { background: transparent; border: none; color: var(--text3); cursor: pointer; font-size: 14px; padding: 4px 8px; }
+    .titlebar-controls button:hover { color: var(--text); }
+    .titlebar-controls button.close:hover { color: var(--red); }
+    .login-page { flex: 1; display: flex; align-items: center; justify-content: center; background: radial-gradient(ellipse at 50% 0%, #1a0a0a 0%, var(--bg) 60%); }
+    .login-card { background: var(--bg2); border: 1px solid var(--border); border-radius: 12px; padding: 36px 32px; width: 360px; }
+    .login-card h1 { font-size: 20px; color: var(--red); margin-bottom: 6px; }
+    .login-card p { font-size: 12px; color: var(--text3); margin-bottom: 24px; }
+    .field { margin-bottom: 14px; }
+    .field label { display: block; font-size: 11px; color: var(--text2); margin-bottom: 6px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.5px; }
+    input { width: 100%; background: var(--bg3); border: 1px solid var(--border2); border-radius: var(--radius); color: var(--text); padding: 10px 12px; font-size: 13px; outline: none; }
+    input:focus { border-color: var(--red); }
+    .btn { padding: 10px 16px; border-radius: var(--radius); border: none; font-size: 13px; font-weight: 700; cursor: pointer; transition: opacity 0.15s; }
+    .btn:hover { opacity: 0.85; }
+    .btn-red { background: var(--red); color: #fff; width: 100%; }
+    .btn-green { background: var(--green); color: #000; }
+    .btn-outline { background: transparent; border: 1px solid var(--border2); color: var(--text2); }
+    .btn-danger { background: rgba(231,76,60,0.15); border: 1px solid rgba(231,76,60,0.3); color: var(--red); }
+    .btn-block { background: rgba(243,156,18,0.15); border: 1px solid rgba(243,156,18,0.3); color: var(--yellow); }
+    .error-msg { background: rgba(231,76,60,0.1); border: 1px solid rgba(231,76,60,0.3); border-radius: var(--radius); color: var(--red); font-size: 12px; padding: 8px 12px; margin-bottom: 14px; display: none; }
+    .admin-page { flex: 1; display: none; flex-direction: column; overflow: hidden; }
+    .admin-page.active { display: flex; }
+    .topbar { background: var(--bg2); border-bottom: 1px solid var(--border); display: flex; align-items: center; padding: 0 16px; height: 48px; gap: 12px; flex-shrink: 0; }
+    .topbar-brand { font-size: 13px; font-weight: 800; color: var(--red); flex: 1; }
+    .stats-bar { display: flex; gap: 8px; padding: 10px 16px; background: var(--bg2); border-bottom: 1px solid var(--border); flex-shrink: 0; }
+    .stat-card { background: var(--bg3); border: 1px solid var(--border); border-radius: var(--radius); padding: 10px 16px; flex: 1; text-align: center; }
+    .stat-card .num { font-size: 22px; font-weight: 800; color: var(--green); }
+    .stat-card .label { font-size: 11px; color: var(--text3); margin-top: 2px; }
+    .stat-card.red .num { color: var(--red); }
+    .stat-card.yellow .num { color: var(--yellow); }
+    .stat-card.orange .num { color: #f39c12; }
+    .stat-card.blue .num { color: #3498db; }
+    .tabs-bar { display: flex; gap: 4px; padding: 10px 16px; background: var(--bg); border-bottom: 1px solid var(--border); flex-shrink: 0; }
+    .tab-btn { padding: 6px 16px; border-radius: 6px; border: 1px solid var(--border); background: var(--bg3); color: var(--text3); font-size: 12px; font-weight: 600; cursor: pointer; transition: all 0.15s; }
+    .tab-btn.active { background: var(--green-dim); border-color: var(--green); color: var(--green); }
+    .content { flex: 1; overflow-y: auto; padding: 16px; }
+    .table-wrap { background: var(--bg2); border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; }
+    table { width: 100%; border-collapse: collapse; }
+    th { background: var(--bg3); padding: 10px 14px; font-size: 11px; color: var(--text3); text-align: left; font-weight: 600; text-transform: uppercase; letter-spacing: 0.5px; border-bottom: 1px solid var(--border); }
+    td { padding: 10px 14px; font-size: 13px; border-bottom: 1px solid var(--border); vertical-align: middle; }
+    tr:last-child td { border-bottom: none; }
+    tr:hover td { background: var(--bg3); }
+    .badge { display: inline-block; padding: 2px 8px; border-radius: 4px; font-size: 11px; font-weight: 700; }
+    .badge-pendente  { background: rgba(243,156,18,0.15); color: var(--yellow); border: 1px solid rgba(243,156,18,0.3); }
+    .badge-aprovado  { background: rgba(83,252,24,0.1); color: var(--green); border: 1px solid rgba(83,252,24,0.3); }
+    .badge-rejeitado { background: rgba(231,76,60,0.1); color: var(--red); border: 1px solid rgba(231,76,60,0.3); }
+    .online-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 5px; flex-shrink: 0; }
+    .online-dot.online { background: var(--green); box-shadow: 0 0 6px var(--green); animation: pulse 2s infinite; }
+    .online-dot.offline { background: var(--text3); }
+    @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.4} }
+    .online-info { display: flex; align-items: center; gap: 4px; }
+    .online-label { font-size: 11px; font-weight: 700; }
+    .online-label.online { color: var(--green); }
+    .online-label.offline { color: var(--text3); }
+    .offline-time { font-size: 10px; color: var(--text3); display: block; margin-top: 1px; }
+    .whats-link { color: #25D366; font-size: 12px; text-decoration: none; }
+    .whats-link:hover { text-decoration: underline; }
+    .actions { display: flex; gap: 4px; flex-wrap: wrap; }
+    .empty { text-align: center; padding: 40px; color: var(--text3); font-size: 13px; }
+    .search-bar { display: flex; gap: 8px; margin-bottom: 12px; }
+    .search-bar input { flex: 1; }
+    #toast { position: fixed; bottom: 20px; right: 20px; background: var(--bg2); border: 1px solid var(--border); border-radius: var(--radius); padding: 10px 16px; font-size: 13px; color: var(--text); opacity: 0; transform: translateY(10px); transition: all 0.3s; pointer-events: none; }
+    #toast.show { opacity: 1; transform: translateY(0); }
+    #toast.success { border-color: var(--green); color: var(--green); }
+    #toast.error { border-color: var(--red); color: var(--red); }
+  </style>
+</head>
+<body>
+
+<div class="titlebar">
+  <div class="titlebar-logo">⚙ StreamApp Admin</div>
+  <div class="titlebar-controls">
+    <button onclick="window.electronAPI.minimize()">─</button>
+    <button onclick="window.electronAPI.maximize()">□</button>
+    <button class="close" onclick="window.electronAPI.close()">✕</button>
+  </div>
+</div>
+
+<div class="login-page" id="login-page">
+  <div class="login-card">
+    <h1>⚠ Acesso Restrito</h1>
+    <p>Painel de administração do StreamApp</p>
+    <div class="error-msg" id="login-error"></div>
+    <div class="field">
+      <label>Senha Admin</label>
+      <input type="password" id="admin-senha" placeholder="••••••••••" onkeydown="if(event.key==='Enter')entrarAdmin()">
+    </div>
+    <button class="btn btn-red" onclick="entrarAdmin()">Acessar Painel →</button>
+  </div>
+</div>
+
+<div class="admin-page" id="admin-page">
+  <div class="topbar">
+    <div class="topbar-brand">ADMIN PANEL <span style="color:var(--text3);font-weight:400;font-size:11px;margin-left:6px;">StreamApp</span></div>
+    <button class="btn btn-outline" onclick="carregarDados()" style="font-size:12px;padding:5px 12px;">↻ Atualizar</button>
+    <button class="btn btn-danger" onclick="sair()" style="font-size:12px;padding:5px 12px;">Sair</button>
+  </div>
+
+  <div class="stats-bar">
+    <div class="stat-card blue"><div class="num" id="stat-online">0</div><div class="label">Online agora</div></div>
+    <div class="stat-card"><div class="num" id="stat-total">0</div><div class="label">Total</div></div>
+    <div class="stat-card"><div class="num" id="stat-aprovados">0</div><div class="label">Aprovados</div></div>
+    <div class="stat-card yellow"><div class="num" id="stat-pendentes">0</div><div class="label">Pendentes</div></div>
+    <div class="stat-card red"><div class="num" id="stat-rejeitados">0</div><div class="label">Rejeitados</div></div>
+    <div class="stat-card orange"><div class="num" id="stat-bloqueados">0</div><div class="label">Bloqueados</div></div>
+  </div>
+
+  <div class="tabs-bar">
+    <button class="tab-btn active" onclick="mudarAba('todos')">Todos</button>
+    <button class="tab-btn" onclick="mudarAba('online')">🟢 Online</button>
+    <button class="tab-btn" onclick="mudarAba('pendentes')">⏳ Pendentes</button>
+    <button class="tab-btn" onclick="mudarAba('aprovados')">✅ Aprovados</button>
+    <button class="tab-btn" onclick="mudarAba('rejeitados')">❌ Rejeitados</button>
+    <button class="tab-btn" onclick="mudarAba('bloqueados')">🚫 Bloqueados</button>
+  </div>
+
+  <div class="content">
+    <div class="search-bar">
+      <input type="text" id="busca" placeholder="Buscar usuário ou WhatsApp..." oninput="filtrar()">
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr id="thead-row">
+            <th>ID</th><th>Online</th><th>Usuário</th><th>Canal</th><th>WhatsApp</th><th>Status</th><th>Criado em</th><th>Ações</th>
+          </tr>
+        </thead>
+        <tbody id="tabela-body">
+          <tr><td colspan="8" class="empty">Carregando...</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<div id="toast"></div>
+
+<script>
+  const API = 'http://localhost:3001'
+  const ADMIN_SENHA = 'suasenhaadmin123'
+  let todos = []
+  let bloqueados = []
+  let abaAtual = 'todos'
+
+  function tempoOffline(ultimo_ping) {
+    if (!ultimo_ping) return 'Nunca conectou'
+    const diff = Math.floor((Date.now() - new Date(ultimo_ping).getTime()) / 1000)
+    if (diff < 60)    return `${diff}s atrás`
+    if (diff < 3600)  return `${Math.floor(diff / 60)}min atrás`
+    if (diff < 86400) return `${Math.floor(diff / 3600)}h atrás`
+    return `${Math.floor(diff / 86400)}d atrás`
+  }
+
+  function entrarAdmin() {
+    const senha = document.getElementById('admin-senha').value
+    if (senha !== ADMIN_SENHA) {
+      const el = document.getElementById('login-error')
+      el.textContent = 'Senha incorreta.'
+      el.style.display = 'block'
+      return
+    }
+    document.getElementById('login-page').style.display = 'none'
+    document.getElementById('admin-page').classList.add('active')
+    carregarDados()
+    setInterval(carregarDados, 30000)
+  }
+
+  function sair() {
+    document.getElementById('login-page').style.display = 'flex'
+    document.getElementById('admin-page').classList.remove('active')
+    document.getElementById('admin-senha').value = ''
+  }
+
+  async function carregarDados() {
+    try {
+      const [resUsuarios, resBloqueados] = await Promise.all([
+        fetch(`${API}/api/admin/usuarios`,   { headers: { 'x-admin-senha': ADMIN_SENHA } }),
+        fetch(`${API}/api/admin/bloqueados`, { headers: { 'x-admin-senha': ADMIN_SENHA } })
+      ])
+      todos      = await resUsuarios.json()
+      bloqueados = await resBloqueados.json()
+      atualizarStats()
+      renderizar()
+    } catch (e) {
+      toast('Erro ao carregar dados', 'error')
+    }
+  }
+
+  function atualizarStats() {
+    document.getElementById('stat-online').textContent     = todos.filter(u => u.online).length
+    document.getElementById('stat-total').textContent      = todos.length
+    document.getElementById('stat-aprovados').textContent  = todos.filter(u => u.status === 'aprovado').length
+    document.getElementById('stat-pendentes').textContent  = todos.filter(u => u.status === 'pendente').length
+    document.getElementById('stat-rejeitados').textContent = todos.filter(u => u.status === 'rejeitado').length
+    document.getElementById('stat-bloqueados').textContent = bloqueados.length
+  }
+
+  function mudarAba(aba) {
+    abaAtual = aba
+    document.querySelectorAll('.tab-btn').forEach((b, i) => {
+      b.classList.toggle('active', ['todos','online','pendentes','aprovados','rejeitados','bloqueados'][i] === aba)
+    })
+    renderizar()
+  }
+
+  function filtrar() { renderizar() }
+
+  function renderizar() {
+    const busca = document.getElementById('busca').value.toLowerCase()
+    const tbody = document.getElementById('tabela-body')
+
+    if (abaAtual === 'bloqueados') {
+      document.getElementById('thead-row').innerHTML = '<th>HWID</th><th>Usuário</th><th>Bloqueado em</th><th>Ações</th>'
+      let lista = bloqueados
+      if (busca) lista = lista.filter(b => b.usuario?.toLowerCase().includes(busca) || b.hwid.includes(busca))
+      if (lista.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="4" class="empty">Nenhum PC bloqueado.</td></tr>'
+        return
+      }
+      tbody.innerHTML = lista.map(b => `
+        <tr>
+          <td style="color:var(--text3);font-size:11px;font-family:monospace">${b.hwid}</td>
+          <td><b>${b.usuario || '—'}</b></td>
+          <td style="color:var(--text3);font-size:11px">${new Date(b.bloqueado_em).toLocaleDateString('pt-BR')}</td>
+          <td>
+            <button class="btn btn-green" style="font-size:11px;padding:4px 10px;" onclick="desbloquear('${b.hwid}')">🔓 Desbloquear</button>
+          </td>
+        </tr>`).join('')
+      return
+    }
+
+    document.getElementById('thead-row').innerHTML = '<th>ID</th><th>Online</th><th>Usuário</th><th>Canal</th><th>WhatsApp</th><th>Status</th><th>Criado em</th><th>Ações</th>'
+    let lista = todos
+    if (abaAtual === 'online')     lista = todos.filter(u => u.online)
+    if (abaAtual === 'pendentes')  lista = todos.filter(u => u.status === 'pendente')
+    if (abaAtual === 'aprovados')  lista = todos.filter(u => u.status === 'aprovado')
+    if (abaAtual === 'rejeitados') lista = todos.filter(u => u.status === 'rejeitado')
+    if (busca) lista = lista.filter(u => u.usuario.toLowerCase().includes(busca) || (u.whatsapp||'').includes(busca) || u.canal.toLowerCase().includes(busca))
+
+    if (lista.length === 0) {
+      tbody.innerHTML = `<tr><td colspan="8" class="empty">Nenhum usuário encontrado.</td></tr>`
+      return
+    }
+
+    tbody.innerHTML = lista.map(u => {
+      const wpp = u.whatsapp
+        ? `<a class="whats-link" href="https://wa.me/55${u.whatsapp.replace(/\D/g,'')}" target="_blank">📱 ${u.whatsapp}</a>`
+        : '<span style="color:var(--text3)">—</span>'
+
+      const onlineHtml = u.online
+        ? `<div class="online-info">
+             <span class="online-dot online"></span>
+             <span class="online-label online">Online</span>
+           </div>`
+        : `<div class="online-info">
+             <span class="online-dot offline"></span>
+             <div>
+               <span class="online-label offline">Offline</span>
+               <span class="offline-time">${tempoOffline(u.ultimo_ping)}</span>
+             </div>
+           </div>`
+
+      return `
+        <tr>
+          <td style="color:var(--text3)">#${u.id}</td>
+          <td>${onlineHtml}</td>
+          <td><b>${u.usuario}</b></td>
+          <td style="color:var(--text2)">${u.canal}</td>
+          <td>${wpp}</td>
+          <td><span class="badge badge-${u.status}">${u.status}</span></td>
+          <td style="color:var(--text3);font-size:11px">${new Date(u.criado_em).toLocaleDateString('pt-BR')}</td>
+          <td>
+            <div class="actions">
+              ${u.status !== 'aprovado'  ? `<button class="btn btn-green"  style="font-size:11px;padding:4px 8px;" onclick="aprovar(${u.id})">✓</button>` : ''}
+              ${u.status !== 'rejeitado' ? `<button class="btn btn-outline" style="font-size:11px;padding:4px 8px;" onclick="rejeitar(${u.id})">✗</button>` : ''}
+              <button class="btn btn-block"  style="font-size:11px;padding:4px 8px;" onclick="bloquear(${u.id}, '${u.usuario}')">🚫</button>
+              <button class="btn btn-danger" style="font-size:11px;padding:4px 8px;" onclick="deletar(${u.id}, '${u.usuario}')">🗑</button>
+            </div>
+          </td>
+        </tr>`
+    }).join('')
+  }
+
+  async function aprovar(id) {
+    await fetch(`${API}/api/admin/aprovar/${id}`, { method: 'POST', headers: { 'x-admin-senha': ADMIN_SENHA } })
+    toast('Usuário aprovado!', 'success')
+    carregarDados()
+  }
+
+  async function rejeitar(id) {
+    await fetch(`${API}/api/admin/rejeitar/${id}`, { method: 'POST', headers: { 'x-admin-senha': ADMIN_SENHA } })
+    toast('Usuário rejeitado.', 'error')
+    carregarDados()
+  }
+
+  async function deletar(id, nome) {
+    if (!confirm(`Deletar "${nome}"? Ele poderá se cadastrar novamente.`)) return
+    await fetch(`${API}/api/admin/deletar/${id}`, { method: 'DELETE', headers: { 'x-admin-senha': ADMIN_SENHA } })
+    toast('Usuário deletado.', 'error')
+    carregarDados()
+  }
+
+  async function bloquear(id, nome) {
+    if (!confirm(`Bloquear "${nome}"? O PC dele não poderá criar novas contas.`)) return
+    await fetch(`${API}/api/admin/bloquear/${id}`, { method: 'POST', headers: { 'x-admin-senha': ADMIN_SENHA } })
+    toast('PC bloqueado!', 'error')
+    carregarDados()
+  }
+
+  async function desbloquear(hwid) {
+    if (!confirm('Desbloquear este PC?')) return
+    await fetch(`${API}/api/admin/desbloquear/${hwid}`, { method: 'POST', headers: { 'x-admin-senha': ADMIN_SENHA } })
+    toast('PC desbloqueado!', 'success')
+    carregarDados()
+  }
+
+  function toast(msg, tipo = '') {
+    const el = document.getElementById('toast')
+    el.textContent = msg
+    el.className = 'show ' + tipo
+    setTimeout(() => el.className = '', 3000)
+  }
+</script>
+</body>
+</html>
